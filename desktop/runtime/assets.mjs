@@ -20,7 +20,7 @@ import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createGunzip } from 'node:zlib';
-import { Parser } from 'tar';
+import { list } from 'tar';
 
 const pending = new Map();
 const hashPattern = /^[a-f0-9]{64}$/;
@@ -437,49 +437,60 @@ function unpackRuntime(
           );
         },
       });
-      const parser = new Parser({
-        strict: true,
-        onReadEntry(entry) {
-          const file = expected.get(entry.path);
-          expected.delete(entry.path);
-          if (!file || entry.type !== 'File' || entry.size !== file.bytes) {
-            invalid = true;
-            entry.resume();
-            return;
+      const onEntry = async (entry) => {
+        const file = expected.get(entry.path);
+        expected.delete(entry.path);
+        if (!file || entry.type !== 'File' || entry.size !== file.bytes) {
+          invalid = true;
+          return;
+        }
+        const target = join(root, file.path);
+        const reused = published.has(file.path);
+        const path = reused ? target : join(temporary, String(writes.length));
+        const hash = createHash('sha256');
+        const write = pipeline(
+          entry.body,
+          new Transform({
+            transform(chunk, encoding, callback) {
+              hash.update(chunk);
+              callback(null, chunk);
+            },
+          }),
+          reused
+            ? new Writable({ write: (chunk, encoding, callback) => callback() })
+            : createWriteStream(path, { flags: 'wx', mode: 0o600 }),
+          { signal: writeSignal },
+        ).then(async () => {
+          if (hash.digest('hex') !== file.sha256)
+            throw new Error(`The runtime file failed its SHA-256 check: ${file.path}.`);
+          await chmod(path, file.mode);
+          if (!reused) {
+            await rename(path, target);
+            published.add(file.path);
           }
-          const target = join(root, file.path);
-          const reused = published.has(file.path);
-          const path = reused ? target : join(temporary, String(writes.length));
-          const hash = createHash('sha256');
-          const write = pipeline(
-            entry,
-            new Transform({
-              transform(chunk, encoding, callback) {
-                hash.update(chunk);
-                callback(null, chunk);
-              },
-            }),
-            reused
-              ? new Writable({ write: (chunk, encoding, callback) => callback() })
-              : createWriteStream(path, { flags: 'wx', mode: 0o600 }),
-            { signal: writeSignal },
-          ).then(async () => {
-            if (hash.digest('hex') !== file.sha256)
-              throw new Error(`The runtime file failed its SHA-256 check: ${file.path}.`);
-            await chmod(path, file.mode);
-            if (!reused) {
-              await rename(path, target);
-              published.add(file.path);
-            }
-            files.get(file.path).resolve();
-          });
-          write.catch(() => {});
-          writes.push(write);
-        },
-      });
+          files.get(file.path).resolve();
+        });
+        write.catch(() => {});
+        writes.push(write);
+        await write;
+      };
       const input = await source(published);
       try {
-        await pipeline(input, counted, createGunzip(), bounded, parser, { signal });
+        await pipeline(
+          input,
+          counted,
+          createGunzip(),
+          bounded,
+          async (stream) => {
+            // TAR can end before the gzip input does. Keep reading so the
+            // archive size and digest cover the entire download.
+            await list({ input: stream.iterator({ destroyOnReturn: false }), strict: true, onEntry });
+            for await (const _chunk of stream) {
+              // Drain any bytes beyond the archive's end markers.
+            }
+          },
+          { signal },
+        );
         await Promise.all(writes);
       } catch (error) {
         if (signal?.aborted) throw signal.reason;
