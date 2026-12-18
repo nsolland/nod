@@ -587,7 +587,7 @@ function syntheticComputer(): Computer & { canCheckpoint?: () => boolean } {
 }
 
 async function workerFixture(createComputer: () => Computer | Promise<Computer>, timeoutMs = 5000) {
-  const directory = await mkdtemp('/tmp/sk-quiesce-');
+  const directory = await mkdtemp(join(tmpdir(), 'sk-quiesce-'));
   const socketPath = join(directory, 'control.sock');
   const worker = await startContainerBrowserWorker({
     socketPath,
@@ -677,7 +677,7 @@ test('quiesce refuses a pending request without aborting or querying its browser
 });
 
 async function browserFixture() {
-  const directory = await mkdtemp('/tmp/sk-checkpoint-browser-');
+  const directory = await mkdtemp(join(tmpdir(), 'sk-checkpoint-browser-'));
   const browser = stagedLoginBrowser();
   let before = async (_command: string[]) => {};
   const computer = createBrowserFixture({
@@ -736,7 +736,7 @@ test('checkpoint status blocks credential injection until the private call finis
 // Daemon transport fences and credential feedback
 
 async function transportFixture() {
-  const directory = await mkdtemp('/tmp/sk-transport-');
+  const directory = await mkdtemp(join(tmpdir(), 'sk-transport-'));
   const pages = stagedLoginBrowser();
   const actions: string[] = [];
   const diagnostics: BrowserDiagnostic[] = [];
