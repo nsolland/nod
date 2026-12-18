@@ -366,7 +366,7 @@ async function execute(session: WorkspaceSession, command: string) {
 }
 
 async function local(programPrefix = '') {
-  const directory = await mkdtemp('/tmp/nod-command-');
+  const directory = await mkdtemp(join(tmpdir(), 'nod-command-'));
   const launch: WorkspaceCommandLauncher = (_command, args, options) =>
     spawn('python3', ['-u', '-c', programPrefix + args.at(-1)!], {
       ...options,
@@ -396,7 +396,7 @@ async function exists(path: string) {
 }
 
 test('connected CLIs run only their sealed install with a clean environment', async () => {
-  const root = await mkdtemp('/tmp/nod-connected-');
+  const root = await mkdtemp(join(tmpdir(), 'nod-connected-'));
   const home = join(root, 'home');
   const node = join(root, 'node');
   const stolen = join(root, 'stolen');
@@ -438,6 +438,8 @@ test('connected CLIs run only their sealed install with a clean environment', as
             cwd: home,
             env: {
               PATH: `${join(node, 'bin')}:/usr/bin:/bin`,
+              // Keep the launcher's disposable HOME outside the fake install parent.
+              TMPDIR: root,
               NPM_CONFIG_PREFIX: node,
               NODE_PATH: join(node, 'lib', 'node_modules'),
               NODE_OPTIONS: `--require ${join(node, 'lib', 'node_modules', 'fixturecli', 'cli.js')}`,
@@ -697,7 +699,7 @@ if (process.env.NOD_TEST_WORKSPACE_IMAGE)
 
 test('workspace uploads transfer binary chunks atomically and reject symlink directories', async () => {
   const f = await local();
-  const outside = await mkdtemp('/tmp/nod-upload-outside-');
+  const outside = await mkdtemp(join(tmpdir(), 'nod-upload-outside-'));
   let launches = 0;
   const workspace = createCommandWorkspace({
     workspaceRoot: f.directory,

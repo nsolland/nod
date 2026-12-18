@@ -15,6 +15,7 @@ import { stat, mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 import { resolve, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { runInNewContext } from 'node:vm';
 import { BrowserActionError, type Computer } from '../src/ports/computer.ts';
 import { createAgentBrowserComputer } from '../src/providers/agent-browser/index.ts';
@@ -480,7 +481,7 @@ export async function createBrowserWorkerFixture(
     computer?: Computer | (() => Computer);
   } = {},
 ) {
-  const root = await mkdtemp('/tmp/sk-browser-');
+  const root = await mkdtemp(join(tmpdir(), 'sk-browser-'));
   const socketPath = join(root, 'control.sock');
   const instances = new Map<string, ReturnType<typeof workerComputer>>();
   const worker = await startContainerBrowserWorker({
