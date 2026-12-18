@@ -438,6 +438,8 @@ test('connected CLIs run only their sealed install with a clean environment', as
             cwd: home,
             env: {
               PATH: `${join(node, 'bin')}:/usr/bin:/bin`,
+              // Keep the launcher's disposable HOME outside the fake install parent.
+              TMPDIR: root,
               NPM_CONFIG_PREFIX: node,
               NODE_PATH: join(node, 'lib', 'node_modules'),
               NODE_OPTIONS: `--require ${join(node, 'lib', 'node_modules', 'fixturecli', 'cli.js')}`,

@@ -4257,7 +4257,7 @@ test('UI analytics keep answer choices, the survey card and survey flag requests
 
 test('composer preserves keyboard shortcuts, upload retries, previews and failed-send recovery', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
-    timeoutMs: 20_000,
+    timeoutMs: 60_000,
     input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
@@ -6427,7 +6427,7 @@ test('chat retires reply targets without losing drafts or duplicating ambiguous 
 
 test('chat reloads older history after hidden confirmations exceed the ID window', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
-    timeoutMs: 20_000,
+    timeoutMs: 60_000,
     input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';

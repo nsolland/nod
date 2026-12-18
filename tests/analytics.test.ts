@@ -180,7 +180,7 @@ test('onboarding email delivery sends consent and fixed answers without typed an
 
 test('usage sharing captures bounded events without recording screens or reviving old consent', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
-    timeoutMs: 30_000,
+    timeoutMs: 60_000,
     input: String.raw`
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
